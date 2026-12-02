@@ -1,0 +1,61 @@
+{
+    "system": {
+        "assistant_name": "J.A.R.V.I.S.",
+        "user_name": "Sir",
+        "version": "85.2.0-ULTRA",
+        "author": "Soumya shrichandani",
+        "auto_start": false,
+        "quiet_hours_enabled": false,
+        "quiet_hours_start": "23:00",
+        "quiet_hours_end": "07:00",
+        "log_level": "INFO"
+    },
+    "providers": {
+        "llm_provider": "gemini",
+        "gemini_api_key": "YOUR_GEMINI_KEY_HERE",
+        "openai_api_key": "YOUR_OPENAI_KEY_HERE",
+        "anthropic_api_key": "",
+        "deepseek_api_key": "",
+        "groq_api_key": "",
+        "ollama_base_url": "http://localhost:11434/v1",
+        "lm_studio_base_url": "http://localhost:1234/v1",
+        "default_model": "gemini-2.5-flash",
+        "temperature": 0.7,
+        "stream_response": true,
+        "hide_thinking_blocks": true
+    },
+    "voice": {
+        "tts_provider": "edgetts",
+        "elevenlabs_api_key": "",
+        "elevenlabs_voice_id": "21m00Tcm4TlvDq8ikWAM",
+        "edge_voice": "en-US-ChristopherNeural",
+        "edge_rate": "-2%",
+        "edge_pitch": "-6Hz",
+        "rate": 165,
+        "volume": 1.0,
+        "audio_input_device": "",
+        "audio_output_device": "",
+        "push_to_talk_key": "ctrl+space",
+        "push_to_talk_enabled": false,
+        "wake_word_enabled": true,
+        "wake_word": "jarvis",
+        "wake_timeout_seconds": 120.0
+    },
+    "ui": {
+        "theme": "arc_cyan",
+        "window_opacity": 0.96,
+        "blur_background": true,
+        "frameless": true,
+        "fps_limit": 60,
+        "ui_scale": 1.0,
+        "show_3d_reactor": true,
+        "show_telemetry_hud": true
+    },
+    "remote_dashboard": {
+        "enabled": true,
+        "host": "0.0.0.0",
+        "port": 8080,
+        "auth_token": "jarvis-auth-token",
+        "require_pairing": true
+    }
+}

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>J.A.R.V.I.S. Autonomous AI - Tactical Mobile Bridge</title>
+    <link rel="stylesheet" href="styles.css">
+    <!-- Made by - Soumya shrichandani | JARVIS Autonomous AI System -->
+</head>
+<body>
+    <div class="hud-container">
+        <!-- Header -->
+        <header class="hud-header">
+            <div class="logo">⚙️ J.A.R.V.I.S.</div>
+            <div class="tag">AUTONOMOUS AI // MOBILE BRIDGE</div>
+            <div id="status-pill" class="status-pill online">ONLINE</div>
+        </header>
+
+        <!-- Arc Core Visualizer -->
+        <section class="core-section">
+            <div class="arc-core-outer">
+                <div class="arc-ring ring-1"></div>
+                <div class="arc-ring ring-2"></div>
+                <div id="plasma-center" class="plasma-center"></div>
+            </div>
+            <div id="live-subtitle" class="subtitle-text">Standing by for tactical command, Sir...</div>
+        </section>
+
+        <!-- Live Telemetry Matrix -->
+        <section class="telemetry-grid">
+            <div class="tele-card">
+                <div class="tele-title">CPU LOAD</div>
+                <div id="val-cpu" class="tele-val">0%</div>
+            </div>
+            <div class="tele-card">
+                <div class="tele-title">RAM USAGE</div>
+                <div id="val-ram" class="tele-val">0%</div>
+            </div>
+            <div class="tele-card">
+                <div class="tele-title">STORAGE C:</div>
+                <div id="val-disk" class="tele-val">0%</div>
+            </div>
+            <div class="tele-card">
+                <div class="tele-title">GPU LOAD</div>
+                <div id="val-gpu" class="tele-val">0%</div>
+            </div>
+        </section>
+
+        <!-- Quick Action Dock -->
+        <section class="action-grid">
+            <button class="action-btn" onclick="sendCommand('Generate the executive morning briefing')">📰 Briefing</button>
+            <button class="action-btn" onclick="sendCommand('Run hardware diagnostic check')">⚡ Diagnostics</button>
+            <button class="action-btn" onclick="sendCommand('Capture screen and inspect')">👁️ Screen Scan</button>
+            <button class="action-btn" onclick="sendCommand('Toggle mute audio')">🔇 Toggle Mute</button>
+        </section>
+
+        <!-- Interactive Terminal Log -->
+        <section class="terminal-section">
+            <div class="terminal-title">TERMINAL TELEMETRY FEED</div>
+            <div id="log-box" class="log-box"></div>
+        </section>
+
+        <!-- Command Input -->
+        <footer class="input-bar">
+            <input type="text" id="cmd-input" placeholder="Transmit instruction to JARVIS..." autocomplete="off">
+            <button id="btn-send" onclick="submitInput()">SEND</button>
+        </footer>
+
+        <div class="footer-credit">
+            JARVIS Autonomous AI &bull; Made by - Soumya shrichandani
+        </div>
+    </div>
+    <script src="app.js"></script>
+</body>
+</html>

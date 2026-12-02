@@ -1,0 +1,49 @@
+# =========================================================================================
+# >> WATERMARK: Made by - Soumya shrichandani | JARVIS JARVIS Autonomous System <<
+# =========================================================================================
+
+# ── Graphical User Interface (Cyber-Glassmorphism & 3D Cyber Core) ───────────────
+PyQt6>=6.6.0,<7.0.0
+
+# ── Acoustic Sensory, Audio I/O & Speech Recognition ──────────────────────────────
+edge-tts>=6.1.0
+miniaudio>=1.50
+sounddevice>=0.4.6,<1.0.0
+SpeechRecognition>=3.10.0,<4.0.0
+pyttsx3>=2.90,<3.0.0
+numpy>=1.24.0,<3.0.0
+
+# ── Cognitive Intelligence Matrix (Cloud & Edge Providers) ────────────────────────
+google-genai>=2.0.0,<3.0.0
+requests>=2.31.0,<3.0.0
+httpx>=0.27.0,<1.0.0
+
+# ── Web Intelligence, Deep Research & Scraping ────────────────────────────────────
+beautifulsoup4>=4.12.0,<5.0.0
+ddgs>=9.0.0,<10.0.0
+yt-dlp
+
+# ── Hardware Telemetry & Automation ───────────────────────────────────────────────
+psutil>=5.9.0,<8.0.0
+Send2Trash>=1.8.0,<3.0.0
+Pillow>=10.0.0,<13.0.0
+opencv-python>=4.8.0,<5.0.0
+mediapipe>=0.10.0
+pyautogui>=0.9.54
+mss>=9.0.0,<11.0.0
+
+# ── Document Intelligence (PDF, Word, Code) ───────────────────────────────────────
+pdfplumber>=0.10.0,<1.0.0
+PyPDF2>=3.0.0,<4.0.0
+python-docx>=1.0.0,<2.0.0
+
+# ── Remote Smartphone Cyber Dashboard (FastAPI & WebSockets) ─────────────────────
+fastapi>=0.110.0,<1.0.0
+uvicorn[standard]>=0.27.0,<1.0.0
+websockets>=12.0,<18.0
+
+# ── Windows Operating System Extensions ───────────────────────────────────────────
+comtypes>=1.4.0; sys_platform == 'win32'
+pycaw>=20240101; sys_platform == 'win32'
+pywin32>=306; sys_platform == 'win32'
+pynvml>=11.5.0; sys_platform == 'win32'

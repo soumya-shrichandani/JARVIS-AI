@@ -1,0 +1,21 @@
+{
+    "identity": {
+        "user_name": "Soumya",
+        "assistant_name": "Jarvis",
+        "developer": "Soumya Shrichandani",
+        "creator": "Soumya Shrichandani",
+        "relationship": "Soumya Shrichandani is my developer dad who created and engineered me."
+    },
+    "preferences": {
+        "preferred_editor": "VS Code",
+        "default_browser": "Brave",
+        "theme_preference": "Cyber Arc Cyan",
+        "favorite_game": "gta v"
+    },
+    "projects": {
+        "jarvis": "JARVIS Autonomous AI Desktop Assistant",
+        "hand_gesture": "AI Hand Gesture Workstation with MediaPipe and Air-Canvas"
+    },
+    "user_facts": [],
+    "recent_sessions": []
+}
