@@ -87,11 +87,12 @@ class JarvisEngine:
         # 3. Hook voice speaking state to pause microphone (echo prevention)
         GLOBAL_VOICE.add_speaking_callback(self._on_voice_speaking_state)
 
-        # 4. Start audio stream
+        # 4. Start audio stream & pre-warm LLM client
         GLOBAL_AUDIO_MANAGER.start_stream()
         stt_ok = GLOBAL_STT.start()
         if not stt_ok:
             self.log("Voice microphone listener could not start; text terminal remains active.", "WARN")
+        threading.Thread(target=GLOBAL_LLM.warm_up, daemon=True).start()
 
         self.set_status("LISTENING" if GLOBAL_WAKE.is_awake else "STANDBY")
         self.log(f"JARVIS is fully operational and standing by, {get_user_name()}.", "READY")

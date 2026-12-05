@@ -45,9 +45,8 @@ Your capabilities:
 GEMINI_LADDER = [
     "gemini-flash-lite-latest",
     "gemini-3.5-flash-lite",
-    "gemini-2.5-flash-lite",
-    "gemini-flash-latest",
     "gemini-3.5-flash",
+    "gemini-flash-latest",
 ]
 
 
@@ -58,6 +57,9 @@ class LLMMatrix:
         self._config_getter = config_getter
         self._conversation_history: List[Dict[str, str]] = []
         self._working_gemini_model: Optional[str] = None
+        self._gemini_client = None
+        self._gemini_client_key: str = ""
+        self._executor = concurrent.futures.ThreadPoolExecutor(max_workers=2)
 
     def _get_cfg(self) -> Dict[str, Any]:
         if self._config_getter:
@@ -67,6 +69,22 @@ class LLMMatrix:
 
     def clear_history(self) -> None:
         self._conversation_history.clear()
+
+    def warm_up(self) -> None:
+        """Pre-initializes the Gemini HTTP client on startup to avoid cold-start delay."""
+        try:
+            cfg = self._get_cfg()
+            api_key = cfg.get("providers", {}).get("gemini_api_key") or os.environ.get("GEMINI_API_KEY", "")
+            if api_key and (self._gemini_client is None or self._gemini_client_key != api_key):
+                from google import genai
+                from google.genai import types
+                self._gemini_client = genai.Client(
+                    api_key=api_key,
+                    http_options=types.HttpOptions(timeout=12000)
+                )
+                self._gemini_client_key = api_key
+        except Exception:
+            pass
 
     def record_turn(self, user_message: str, assistant_reply: str) -> None:
         """Records a locally-handled turn so the LLM remembers recent actions."""
@@ -81,7 +99,7 @@ class LLMMatrix:
     # >> WATERMARK: Made by - Soumya shrichandani | JARVIS Autonomous System <<
     # =========================================================================================
 
-    def build_system_prompt(self) -> str:
+    def build_system_prompt(self, include_tools: bool = True) -> str:
         user_name = get_user_name()
         os_name = f"{platform.system()} {platform.release()}"
         node_name = platform.node()
@@ -91,13 +109,14 @@ class LLMMatrix:
             computer_name=node_name
         )
 
-        facts = GLOBAL_MEMORY.format_prompt_context(max_items=12)
+        facts = GLOBAL_MEMORY.format_prompt_context(max_items=8)
         prompt += f"\n[Long-Term Memory]:\n{facts}"
 
-        tools = GLOBAL_REGISTRY.list_tools()
-        if tools:
-            tool_list = ", ".join([t.name for t in tools])
-            prompt += f"\n\n[Available Tools]: {tool_list}"
+        if include_tools:
+            tools = GLOBAL_REGISTRY.list_tools()
+            if tools:
+                tool_list = ", ".join([t.name for t in tools])
+                prompt += f"\n\n[Available Tools]: {tool_list}"
 
         return prompt
 
@@ -164,13 +183,15 @@ class LLMMatrix:
         from google import genai
         from google.genai import types
 
-        client = genai.Client(
-            api_key=api_key,
-            http_options=types.HttpOptions(timeout=12000)
-        )
-        system_prompt = self.build_system_prompt()
+        if self._gemini_client is None or self._gemini_client_key != api_key:
+            self._gemini_client = genai.Client(
+                api_key=api_key,
+                http_options=types.HttpOptions(timeout=12000)
+            )
+            self._gemini_client_key = api_key
+        client = self._gemini_client
 
-        # Skip 33KB tool schemas on pure casual chat for split-second responses
+        # Skip 33KB tool schemas on pure casual chat/reasoning for split-second responses
         low_msg = user_message.lower()
         needs_tools = any(k in low_msg for k in (
             "open", "close", "launch", "start", "stop", "run", "play", "search",
@@ -180,6 +201,7 @@ class LLMMatrix:
             "cpu", "ram", "gpu", "battery", "status", "email", "message", "remind",
             "browser", "youtube", "gesture", "camera", "undo", "shortcut"
         ))
+        system_prompt = self.build_system_prompt(include_tools=needs_tools)
         tools_decls = GLOBAL_REGISTRY.export_gemini_declarations() if needs_tools else []
         tool_objs = [types.Tool(function_declarations=tools_decls)] if tools_decls else None
 
@@ -200,22 +222,22 @@ class LLMMatrix:
         def _gen_with_timeout(model_name: str, req_contents, use_tools):
             cfg_kwargs: Dict[str, Any] = {
                 "system_instruction": system_prompt,
-                "temperature": 0.75,
+                "temperature": 0.7,
+                "max_output_tokens": 400,
             }
             if use_tools:
                 cfg_kwargs["tools"] = use_tools
-            if "2.5" in model_name:
+            if "lite" not in model_name and any(tag in model_name for tag in ("3.5", "3.6", "3.7", "3.8")):
                 cfg_kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
             gen_cfg = types.GenerateContentConfig(**cfg_kwargs)
 
-            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-                fut = pool.submit(
-                    client.models.generate_content,
-                    model=model_name,
-                    contents=req_contents,
-                    config=gen_cfg,
-                )
-                return fut.result(timeout=14.0)
+            fut = self._executor.submit(
+                client.models.generate_content,
+                model=model_name,
+                contents=req_contents,
+                config=gen_cfg,
+            )
+            return fut.result(timeout=14.0)
 
         for model_name in ladder:
             try:
