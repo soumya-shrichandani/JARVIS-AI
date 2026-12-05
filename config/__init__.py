@@ -9,6 +9,7 @@ Centralized settings management with automatic schema validation and persistence
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import platform
@@ -40,14 +41,14 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "groq_api_key": "",
         "ollama_base_url": "http://localhost:11434/v1",
         "lm_studio_base_url": "http://localhost:1234/v1",
-        "default_model": "gemini-3.5-flash-lite",
+        "default_model": "gemini-2.5-flash",
         "temperature": 0.7,
         "stream_response": True,
         "hide_thinking_blocks": True
     },
     "voice": {
         "tts_provider": "edgetts",
-        "edge_voice": "en-GB-RyanNeural",
+        "edge_voice": "en-US-ChristopherNeural",
         "rate": 185,
         "volume": 1.0,
         "audio_input_device": "",
@@ -81,10 +82,10 @@ DEFAULT_CONFIG: Dict[str, Any] = {
 def load_config() -> Dict[str, Any]:
     if not CONFIG_FILE.exists():
         save_config(DEFAULT_CONFIG)
-        return DEFAULT_CONFIG.copy()
+        return copy.deepcopy(DEFAULT_CONFIG)
     try:
         data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
-        merged = DEFAULT_CONFIG.copy()
+        merged = copy.deepcopy(DEFAULT_CONFIG)
         for section, values in data.items():
             if isinstance(values, dict) and section in merged:
                 merged[section].update(values)
@@ -93,7 +94,13 @@ def load_config() -> Dict[str, Any]:
         return merged
     except Exception as exc:
         print(f"[Config] Error loading config: {exc}, using defaults")
-        return DEFAULT_CONFIG.copy()
+        return copy.deepcopy(DEFAULT_CONFIG)
+
+
+def get_user_name() -> str:
+    """Returns the user's configured display name."""
+    name = str(load_config().get("system", {}).get("user_name", "")).strip()
+    return name if name else "friend"
 
 
 def save_config(cfg: Dict[str, Any]) -> None:

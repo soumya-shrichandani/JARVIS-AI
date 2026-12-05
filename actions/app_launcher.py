@@ -21,6 +21,7 @@ from typing import Any, Dict, List, Optional
 
 import psutil
 
+from config import get_user_name
 from core.action_registry import ToolExecutionResult
 
 _SYSTEM = platform.system()
@@ -131,13 +132,37 @@ def _resolve_application_path(app_name: str) -> Optional[str]:
 
 
 def _find_running_process(target_name: str) -> List[psutil.Process]:
-    """Finds matching running processes by process name or binary name."""
+    """Finds matching running processes by process name or known Windows alias."""
     matches = []
     target_lower = target_name.lower().replace(".exe", "").replace(" ", "")
+    if len(target_lower) < 2:
+        return matches
+
+    alias_map = {
+        "calculator": ["calculatorapp", "calc"],
+        "calc": ["calculatorapp", "calc"],
+        "vscode": ["code"],
+        "visualstudiocode": ["code"],
+        "word": ["winword"],
+        "microsoftword": ["winword"],
+        "powerpoint": ["powerpnt"],
+        "edge": ["msedge"],
+        "microsoftedge": ["msedge"],
+        "googlechrome": ["chrome"],
+        "terminal": ["windowsterminal", "wt"],
+        "windowsterminal": ["windowsterminal", "wt"],
+        "paint": ["mspaint"],
+        "taskmanager": ["taskmgr"],
+        "fileexplorer": ["explorer"],
+    }
+    candidates = alias_map.get(target_lower, [target_lower])
+
     for proc in psutil.process_iter(["pid", "name"]):
         try:
-            name = proc.info["name"].lower().replace(".exe", "").replace(" ", "")
-            if target_lower in name or name in target_lower:
+            raw_name = (proc.info.get("name") or "").lower().replace(".exe", "").replace(" ", "")
+            if not raw_name:
+                continue
+            if any(c == raw_name or c in raw_name for c in candidates):
                 matches.append(proc)
         except (psutil.NoSuchProcess, psutil.AccessDenied):
             continue
@@ -198,6 +223,8 @@ def app_launcher(action: str, app_name: str) -> ToolExecutionResult:
     act = action.lower().strip()
     target = app_name.lower().strip()
 
+    user = get_user_name()
+
     if act in ("open", "launch", "start", "run"):
         # Check if already running -> Focus window if available
         if _SYSTEM == "Windows":
@@ -205,7 +232,7 @@ def app_launcher(action: str, app_name: str) -> ToolExecutionResult:
             if focused:
                 return ToolExecutionResult(
                     status="done",
-                    message=f"Brought active window of '{app_name}' to the foreground, Sir."
+                    message=f"Brought {app_name} to the front for you, {user}."
                 )
 
         resolved = _resolve_application_path(target)
@@ -213,16 +240,17 @@ def app_launcher(action: str, app_name: str) -> ToolExecutionResult:
 
         if resolved:
             try:
-                if resolved.endswith(".lnk") or ":" in resolved:
-                    os.startfile(resolved)
+                if " --" in resolved:
+                    import shlex
+                    subprocess.Popen(shlex.split(resolved, posix=False), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     launched = True
-                elif _SYSTEM == "Windows":
+                elif resolved.endswith(".lnk") or ":" in resolved or _SYSTEM == "Windows":
                     os.startfile(resolved)
                     launched = True
                 else:
                     subprocess.Popen([resolved], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     launched = True
-            except Exception as e:
+            except Exception:
                 try:
                     subprocess.Popen([resolved], shell=False)
                     launched = True
@@ -234,16 +262,16 @@ def app_launcher(action: str, app_name: str) -> ToolExecutionResult:
             launched = _desktop_search_fallback(target)
 
         if launched:
-            time.sleep(0.5)
-            display_name = pathlib.Path(resolved).stem if resolved and not resolved.endswith(":") else app_name
+            time.sleep(0.3)
+            display_name = pathlib.Path(resolved.split(" --")[0]).stem if resolved and not resolved.endswith(":") else app_name
             return ToolExecutionResult(
                 status="done",
-                message=f"Application '{display_name}' launched successfully, Sir."
+                message=f"Opened {display_name}, {user}."
             )
         else:
             return ToolExecutionResult(
                 status="failed",
-                message=f"Could not locate or launch '{app_name}' on this system, Sir."
+                message=f"I couldn't find or open '{app_name}', {user}."
             )
 
     elif act in ("close", "quit", "terminate", "kill"):
@@ -251,7 +279,7 @@ def app_launcher(action: str, app_name: str) -> ToolExecutionResult:
         if not procs:
             return ToolExecutionResult(
                 status="done",
-                message=f"No active instances of '{app_name}' were found running, Sir."
+                message=f"'{app_name}' isn't running right now, {user}."
             )
 
         closed_count = 0
@@ -265,10 +293,10 @@ def app_launcher(action: str, app_name: str) -> ToolExecutionResult:
             except Exception:
                 pass
 
-        time.sleep(0.3)
+        time.sleep(0.25)
         return ToolExecutionResult(
             status="done",
-            message=f"Closed {closed_count} running instance(s) of '{app_name}', Sir."
+            message=f"Closed {app_name}, {user}."
         )
 
     elif act == "list_running":

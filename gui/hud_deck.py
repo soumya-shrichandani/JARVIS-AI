@@ -11,12 +11,20 @@ from __future__ import annotations
 
 from typing import Callable, Optional
 
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 )
+import time
 
+try:
+    import psutil
+    HAVE_PSUTIL = True
+except ImportError:
+    HAVE_PSUTIL = False
+
+from config import get_user_name
 from gui.core_visualizer import CyberCore3D
 from gui.audio_visualizer import AudioVisualizer
 from gui.theme_engine import get_current_theme
@@ -36,14 +44,18 @@ class HudDeck(QWidget):
         main_layout.setContentsMargins(16, 12, 16, 12)
         main_layout.setSpacing(10)
 
-        # 1. Top Telemetry Header
+        # 1. Top Stark Telemetry Header
         header_frame = QFrame()
-        header_frame.setProperty("class", "glassCard")
+        header_frame.setProperty("class", "glassCardGlow")
         h_layout = QHBoxLayout(header_frame)
         h_layout.setContentsMargins(14, 8, 14, 8)
 
-        self.lbl_system = QLabel("JARVIS // AUTONOMOUS SYSTEM ONLINE")
+        self.lbl_system = QLabel("◈ STARK HUD // AUTONOMOUS NEURAL MATRIX")
         self.lbl_system.setFont(QFont("Consolas", 10, QFont.Weight.Bold))
+
+        self.lbl_telemetry = QLabel("CPU: --%  |  RAM: --%  |  --:--")
+        self.lbl_telemetry.setFont(QFont("Consolas", 9, QFont.Weight.Bold))
+        self.lbl_telemetry.setStyleSheet("color: #709aa8;")
 
         self.lbl_status = QLabel("[ STATUS: STANDBY ]")
         self.lbl_status.setFont(QFont("Consolas", 10, QFont.Weight.Bold))
@@ -51,8 +63,16 @@ class HudDeck(QWidget):
 
         h_layout.addWidget(self.lbl_system)
         h_layout.addStretch()
+        h_layout.addWidget(self.lbl_telemetry)
+        h_layout.addSpacing(16)
         h_layout.addWidget(self.lbl_status)
         main_layout.addWidget(header_frame)
+
+        # Live telemetry ticker
+        self._hud_timer = QTimer(self)
+        self._hud_timer.timeout.connect(self._refresh_hud_telemetry)
+        self._hud_timer.start(1500)
+        self._refresh_hud_telemetry()
 
         # 2. 3D Cyber Core Center Canvas
         self.reactor = CyberCore3D(self)
@@ -65,7 +85,7 @@ class HudDeck(QWidget):
         sub_layout = QVBoxLayout(sub_frame)
         sub_layout.setContentsMargins(12, 6, 12, 6)
 
-        self.lbl_subtitle = QLabel("Standing by for vocal command, Sir. Say 'Hey Jarvis' or choose an action below.")
+        self.lbl_subtitle = QLabel(f"Standing by, {get_user_name()}. Say 'Hey Jarvis' or choose an action below.")
         self.lbl_subtitle.setFont(QFont("Segoe UI", 11, QFont.Weight.DemiBold))
         self.lbl_subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl_subtitle.setWordWrap(True)
@@ -88,7 +108,6 @@ class HudDeck(QWidget):
             ("🎤 Listen Now", "listen"),
             ("🔇 Toggle Mute", "mute"),
             ("🖐️ Hand Gesture", "hand_gesture"),
-            ("🛡️ Protection", "advanced_protection"),
             ("👁️ Scan Screen", "scan_screen"),
             ("📷 Optical Cam", "scan_camera"),
             ("📰 Briefing", "morning_briefing"),
@@ -98,6 +117,7 @@ class HudDeck(QWidget):
 
         for label, act_key in actions:
             btn = QPushButton(label)
+            btn.setStyleSheet("padding: 6px 8px; font-size: 11px;")
             btn.clicked.connect(lambda checked, a=act_key: self.action_requested.emit(a))
             d_layout.addWidget(btn)
 
@@ -106,6 +126,15 @@ class HudDeck(QWidget):
     # =========================================================================================
     # >> WATERMARK: Made by - Soumya shrichandani | JARVIS Autonomous System <<
     # =========================================================================================
+
+    def _refresh_hud_telemetry(self) -> None:
+        clock = time.strftime("%I:%M:%S %p")
+        if HAVE_PSUTIL:
+            cpu = psutil.cpu_percent(interval=None)
+            ram = psutil.virtual_memory().percent
+            self.lbl_telemetry.setText(f"CPU: {cpu:.0f}%  |  RAM: {ram:.0f}%  |  {clock}")
+        else:
+            self.lbl_telemetry.setText(f"STARK LINK ACTIVE  |  {clock}")
 
     def set_status_text(self, text: str) -> None:
         self.lbl_status.setText(f"[ STATUS: {text.upper()} ]")

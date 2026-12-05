@@ -28,12 +28,16 @@ class STTEngine:
     def __init__(self):
         self._recognizer = sr.Recognizer() if HAVE_SR else None
         if self._recognizer:
-            self._recognizer.energy_threshold = 300
+            self._recognizer.energy_threshold = 250
             self._recognizer.dynamic_energy_threshold = True
-            self._recognizer.pause_threshold = 0.8
+            self._recognizer.dynamic_energy_adjustment_damping = 0.15
+            self._recognizer.dynamic_energy_ratio = 1.5
+            self._recognizer.pause_threshold = 0.75
+            self._recognizer.non_speaking_duration = 0.4
 
         self._is_listening = False
         self._is_paused = False
+        self._is_muted = False
         self._ptt_active = False
         self._transcript_callbacks: List[Callable[[str], None]] = []
         self._listening_state_callbacks: List[Callable[[bool], None]] = []
@@ -51,6 +55,10 @@ class STTEngine:
     def set_paused(self, paused: bool) -> None:
         """Pauses STT listening (e.g. while JARVIS is speaking to avoid self-echo)."""
         self._is_paused = paused
+
+    def set_muted(self, muted: bool) -> None:
+        """Mutes/unmutes STT microphone capture."""
+        self._is_muted = muted
 
     def set_push_to_talk(self, active: bool) -> None:
         """Enables microphone reception while PTT key is held."""
@@ -98,16 +106,23 @@ class STTEngine:
         """Continuous audio listener loop with adaptive ambient calibration."""
         try:
             with sr.Microphone() as source:
-                self._recognizer.adjust_for_ambient_noise(source, duration=0.8)
+                self._recognizer.adjust_for_ambient_noise(source, duration=0.6)
+                # Prevent high ambient noise from locking out normal speech
+                self._recognizer.energy_threshold = min(max(self._recognizer.energy_threshold, 150), 450)
+                print(f"[STTEngine] Microphone calibrated (energy_threshold={self._recognizer.energy_threshold:.1f})")
 
                 while not self._stop_event.is_set():
-                    if self._is_paused:
+                    if self._is_paused or self._is_muted:
                         time.sleep(0.1)
                         continue
 
+                    # Keep dynamic threshold bounded so it never drifts deaf
+                    if self._recognizer.energy_threshold > 750:
+                        self._recognizer.energy_threshold = 350
+
                     try:
                         audio = self._recognizer.listen(source, timeout=1.5, phrase_time_limit=12.0)
-                        if self._is_paused:
+                        if self._is_paused or self._is_muted:
                             continue
 
                         # Perform recognition
@@ -118,7 +133,11 @@ class STTEngine:
                         continue
                     except sr.UnknownValueError:
                         continue
+                    except sr.RequestError as exc:
+                        print(f"[STTEngine] Google STT request error: {exc}")
+                        time.sleep(0.5)
                     except Exception as exc:
+                        print(f"[STTEngine] Listen iteration error: {exc}")
                         time.sleep(0.2)
         except Exception as exc:
             print(f"[STTEngine] Listener thread encountered error: {exc}")

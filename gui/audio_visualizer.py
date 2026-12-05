@@ -83,7 +83,7 @@ class AudioVisualizer(QWidget):
         painter.setPen(grid_pen)
         painter.drawLine(QPointF(0, mid_y), QPointF(w, mid_y))
 
-        # 2. Spectrum Bars in Background
+        # 2. Spectrum Bars in Background with Neon Peak Caps
         bar_w = (w - (self._bars_count * 3)) / max(1, self._bars_count)
         for i in range(self._bars_count):
             bh = self._bar_heights[i] * (h * 0.85)
@@ -92,15 +92,21 @@ class AudioVisualizer(QWidget):
 
             bar_grad = QLinearGradient(bx, by, bx, by + bh)
             c1 = QColor(p_col)
-            c1.setAlpha(160)
+            c1.setAlpha(185)
             c2 = QColor(s_col)
-            c2.setAlpha(40)
+            c2.setAlpha(45)
             bar_grad.setColorAt(0.0, c1)
             bar_grad.setColorAt(1.0, c2)
 
             painter.setBrush(QBrush(bar_grad))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.drawRoundedRect(QRectF(bx, by, bar_w, max(2.0, bh)), 2.0, 2.0)
+
+            # Glowing peak dot
+            peak_col = QColor("#ffffff")
+            peak_col.setAlpha(190)
+            painter.setBrush(QBrush(peak_col))
+            painter.drawRoundedRect(QRectF(bx, by - 3.0, bar_w, 2.0), 1.0, 1.0)
 
         # 3. Oscilloscope Continuous Waveform Path
         wave_path = QPainterPath()

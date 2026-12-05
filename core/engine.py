@@ -14,6 +14,7 @@ import threading
 import time
 from typing import Any, Callable, Dict, List, Optional
 
+from config import get_user_name
 from core.action_registry import GLOBAL_REGISTRY, ToolExecutionResult
 from core.audio_manager import GLOBAL_AUDIO_MANAGER
 from core.llm_matrix import GLOBAL_LLM
@@ -81,16 +82,19 @@ class JarvisEngine:
 
         # 2. Hook speech recognition to wake word & LLM processing
         GLOBAL_STT.add_transcript_callback(self._on_user_speech)
+        GLOBAL_WAKE.add_state_callback(self._on_wake_state)
 
         # 3. Hook voice speaking state to pause microphone (echo prevention)
         GLOBAL_VOICE.add_speaking_callback(self._on_voice_speaking_state)
 
         # 4. Start audio stream
         GLOBAL_AUDIO_MANAGER.start_stream()
-        GLOBAL_STT.start()
+        stt_ok = GLOBAL_STT.start()
+        if not stt_ok:
+            self.log("Voice microphone listener could not start; text terminal remains active.", "WARN")
 
-        self.set_status("ONLINE - ACTIVE")
-        self.log("JARVIS is fully operational and standing by, Sir.", "READY")
+        self.set_status("LISTENING" if GLOBAL_WAKE.is_awake else "STANDBY")
+        self.log(f"JARVIS is fully operational and standing by, {get_user_name()}.", "READY")
 
     def stop(self) -> None:
         """Gracefully shuts down audio and background threads."""
@@ -102,13 +106,17 @@ class JarvisEngine:
         self.set_status("OFFLINE")
         self.log("JARVIS powered down.", "SYSTEM")
 
+    def _on_wake_state(self, is_awake: bool) -> None:
+        if not GLOBAL_VOICE._is_speaking:
+            self.set_status("LISTENING" if is_awake else "STANDBY (SAY 'HEY JARVIS')")
+
     def _on_voice_speaking_state(self, is_speaking: bool) -> None:
         """Pauses STT listening while speaking to prevent self-echo."""
         GLOBAL_STT.set_paused(is_speaking)
         if is_speaking:
             self.set_status("VOCALIZING")
         else:
-            self.set_status("LISTENING")
+            self.set_status("LISTENING" if GLOBAL_WAKE.is_awake else "STANDBY (SAY 'HEY JARVIS')")
 
     def _on_user_speech(self, text: str) -> None:
         """Handles spoken input from microphone."""
@@ -116,10 +124,11 @@ class JarvisEngine:
 
         should_process, command = GLOBAL_WAKE.process_utterance(text)
         if not should_process:
+            self.log("Standby mode active: say 'Hey Jarvis' to wake.", "AUDIO")
             return
 
         if not command:
-            self.speak("Yes, Sir? How may I assist you?")
+            self.speak(f"Yes {get_user_name()}, I'm listening.")
             return
 
         self.process_command(command, source="voice")
@@ -127,15 +136,22 @@ class JarvisEngine:
     def process_command(self, user_text: str, source: str = "text") -> None:
         """
         Main command execution pipeline.
-        FIRST checks for instant zero-lag offline OS & hardware tasks.
+        FIRST checks for instant local OS & hardware tasks.
         ONLY falls through to cloud cognitive models if user asks a general knowledge/creative query.
         """
-        self.log(f"Processing command [{source}]: {user_text}", "CMD")
+        clean_input = (user_text or "").strip()
+        if not clean_input:
+            return
+
+        self.log(f"Processing command [{source}]: {clean_input}", "CMD")
+
+        # Keep awake on manual/text interaction too
+        GLOBAL_WAKE.wake("command")
 
         # Emit user message to chat UI
         for cb in self._message_callbacks:
             try:
-                cb("user", user_text)
+                cb("user", clean_input)
             except Exception:
                 pass
 
@@ -147,28 +163,33 @@ class JarvisEngine:
                 except Exception:
                     pass
 
-        # ── STEP 1: INSTANT LOCAL OFFLINE INTERCEPTION (Zero Network Delay) ─────
-        local_result = try_handle_local_command(user_text, tool_notify)
-        if local_result is not None:
-            reply, tool_name, result = local_result
-            # Emit assistant response to chat
-            for cb in self._message_callbacks:
-                try:
-                    cb("assistant", reply)
-                except Exception:
-                    pass
-
-            self.speak(reply)
-            self.set_status("LISTENING")
-            return
-
-        # ── STEP 2: COGNITIVE LLM MATRIX (For general knowledge & reasoning) ───
-        self.set_status("THINKING")
         threading.Thread(
-            target=self._execute_cognitive_worker,
-            args=(user_text, source, tool_notify),
+            target=self._dispatch_worker,
+            args=(clean_input, source, tool_notify),
             daemon=True
         ).start()
+
+    def _dispatch_worker(self, user_text: str, source: str, tool_notify: Callable) -> None:
+        # ── STEP 1: LOCAL COMMAND DISPATCH ──────────────────────────────────────
+        try:
+            local_result = try_handle_local_command(user_text, tool_notify)
+            if local_result is not None:
+                reply, tool_name, result = local_result
+                GLOBAL_LLM.record_turn(user_text, reply)
+                for cb in self._message_callbacks:
+                    try:
+                        cb("assistant", reply)
+                    except Exception:
+                        pass
+                self.speak(reply)
+                self.set_status("LISTENING")
+                return
+        except Exception as exc:
+            self.log(f"Local dispatch error: {exc}", "ERROR")
+
+        # ── STEP 2: COGNITIVE LLM MATRIX ────────────────────────────────────────
+        self.set_status("THINKING")
+        self._execute_cognitive_worker(user_text, source, tool_notify)
 
     def _execute_cognitive_worker(self, user_text: str, source: str, tool_notify: Callable) -> None:
         try:
@@ -188,7 +209,7 @@ class JarvisEngine:
         except Exception as exc:
             err = f"Cognitive processing error: {exc}"
             self.log(err, "ERROR")
-            self.speak("Pardon me, Sir. An error disrupted my cognitive subroutines.")
+            self.speak(f"Sorry {get_user_name()}, something went wrong with that request.")
         finally:
             self.set_status("LISTENING")
 

@@ -18,6 +18,7 @@ from typing import Any, Dict, Optional
 
 import psutil
 
+from config import get_user_name
 from core.action_registry import ToolExecutionResult
 
 _GESTURE_PROCESS: Optional[subprocess.Popen] = None
@@ -80,14 +81,30 @@ def _start_gesture_workstation() -> ToolExecutionResult:
         )
 
 
+def _kill_pid_tree(pid: int) -> None:
+    """Forcefully terminates a process and any child windows/threads on Windows."""
+    try:
+        if sys.platform == "win32":
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(pid)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=3
+            )
+    except Exception:
+        pass
+
+
 def _stop_gesture_workstation() -> ToolExecutionResult:
     global _GESTURE_PROCESS
     stopped = False
+    user = get_user_name()
 
     if _GESTURE_PROCESS is not None:
+        pid = _GESTURE_PROCESS.pid
         try:
             _GESTURE_PROCESS.terminate()
-            _GESTURE_PROCESS.wait(timeout=2.0)
+            _GESTURE_PROCESS.wait(timeout=1.5)
             stopped = True
         except Exception:
             try:
@@ -95,13 +112,20 @@ def _stop_gesture_workstation() -> ToolExecutionResult:
                 stopped = True
             except Exception:
                 pass
+        if pid:
+            _kill_pid_tree(pid)
+            stopped = True
         _GESTURE_PROCESS = None
 
     for p in psutil.process_iter(["pid", "name", "cmdline"]):
         try:
             cmd = " ".join(p.info.get("cmdline") or [])
             if "gesture_runner.py" in cmd:
-                p.terminate()
+                _kill_pid_tree(p.info["pid"])
+                try:
+                    p.kill()
+                except Exception:
+                    pass
                 stopped = True
         except (psutil.NoSuchProcess, psutil.AccessDenied):
             continue
@@ -109,12 +133,12 @@ def _stop_gesture_workstation() -> ToolExecutionResult:
     if stopped:
         return ToolExecutionResult(
             status="done",
-            message="Hand gesture workstation deactivated. Optical tracking and air-canvas closed, Sir."
+            message=f"Hand gesture workstation closed, {user}."
         )
     else:
         return ToolExecutionResult(
             status="done",
-            message="Hand gesture interface was not running, Sir."
+            message=f"Hand gesture workstation wasn't running, {user}."
         )
 
 

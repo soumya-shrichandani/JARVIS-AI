@@ -20,6 +20,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict
 
+from config import get_user_name
 from core.action_registry import ToolExecutionResult
 from core.safety_gate import GLOBAL_SAFETY_GATE
 from core.undo_system import GLOBAL_UNDO
@@ -193,7 +194,26 @@ def computer_control(command: str, value: int = 0, delay_seconds: int = 0) -> To
         return ToolExecutionResult(status="failed", message="Lock screen supported on Windows.")
 
     elif cmd == "take_screenshot":
-        desktop_dir = Path.home() / "Desktop"
+        desktop_dir = None
+        if sys_name == "Windows":
+            try:
+                import winreg
+                sub_key = r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders"
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, sub_key) as key:
+                    val, _ = winreg.QueryValueEx(key, "Desktop")
+                    candidate = Path(os.path.expandvars(val))
+                    if candidate.exists():
+                        desktop_dir = candidate
+            except Exception:
+                pass
+            if desktop_dir is None:
+                od = Path(os.path.expandvars(r"%USERPROFILE%\OneDrive\Desktop"))
+                if od.exists():
+                    desktop_dir = od
+        if desktop_dir is None:
+            desktop_dir = Path.home() / "Desktop"
+        desktop_dir.mkdir(parents=True, exist_ok=True)
+
         filename = f"Screenshot_{datetime.now().strftime('%Y%m%d_%H%M%S')}.png"
         filepath = desktop_dir / filename
         saved = False
@@ -216,9 +236,10 @@ def computer_control(command: str, value: int = 0, delay_seconds: int = 0) -> To
                 return ToolExecutionResult(status="failed", message=f"Screenshot error: {exc}")
 
         if saved:
+            user = get_user_name()
             return ToolExecutionResult(
                 status="done",
-                message=f"Screenshot captured and saved directly to your Desktop as {filename}, Sir.",
+                message=f"Got it {user}, screenshot saved to your Desktop as {filename}.",
                 data={"path": str(filepath)}
             )
         return ToolExecutionResult(status="failed", message="Unable to capture display screenshot.")

@@ -162,7 +162,6 @@ class FloatingBotWidget(QWidget):
         act_restore = menu.addAction("🖥️ Open Command Center")
         act_input = menu.addAction("💬 Quick Command Bar")
         act_gesture = menu.addAction("🖐️ Hand Gesture Workstation")
-        act_sentinel = menu.addAction("🛡️ Advanced Protection (Sentinel)")
         act_shortcut = menu.addAction("📌 Create Desktop Shortcut")
         act_briefing = menu.addAction("📰 Executive Briefing")
         act_diag = menu.addAction("⚡ Diagnostics")
@@ -179,8 +178,6 @@ class FloatingBotWidget(QWidget):
                 self.mini_input.setFocus()
         elif action == act_gesture:
             self.command_submitted.emit("activate hand gesture")
-        elif action == act_sentinel:
-            self.command_submitted.emit("start advanced protection")
         elif action == act_shortcut:
             self.command_submitted.emit("create desktop shortcut")
         elif action == act_briefing:

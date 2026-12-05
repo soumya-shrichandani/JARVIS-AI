@@ -545,9 +545,23 @@ class SystemController:
             # Pump overlay event loop
             overlay.update()
 
+            # Exit cleanly if user clicked the window X close button
+            try:
+                if cv2.getWindowProperty(config.APP_NAME, cv2.WND_PROP_VISIBLE) < 1:
+                    self.running = False
+                    break
+            except Exception:
+                self.running = False
+                break
+
             key = cv2.waitKey(1) & 0xFF
             if key == ord('q') or key == ord('Q'):
                 self.running = False
+            elif key == 27:  # Esc key
+                if self.draw_mode and overlay.radial_active:
+                    overlay.close_radial_wheel()
+                else:
+                    self.running = False
             elif key in config.KEYBOARD_COLOR_MAP and self.draw_mode:
                 # Instant color switch via keys 1, 2, 3, 4, 5
                 hex_col, name = config.KEYBOARD_COLOR_MAP[key]
@@ -557,9 +571,6 @@ class SystemController:
                     overlay.trigger_scanline_wipe()
                 elif key == ord('s') or key == ord('S'):
                     overlay.save_artwork()
-                elif key == 27:  # Esc key
-                    if overlay.radial_active:
-                        overlay.close_radial_wheel()
 
         overlay.destroy()
         self.cap.release()

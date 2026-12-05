@@ -22,8 +22,25 @@
 ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝  ╚═══╝  ╚═╝╚══════╝
 ```
 
-> **"At your service, Sir. All 31 autonomous tools, Smart Sentinel defense pipelines, optical gesture tracking, and holographic command decks are armed and ready."**  
+> **"At your service. All 31 autonomous tools, optical gesture tracking, screen vision, and holographic command decks are armed and ready."**  
 > *Engineered by **Soumya shrichandani**.*
+
+---
+
+## 🚀 Quick Visual Setup Tutorial
+
+### 1. Open J.A.R.V.I.S.
+Launch `python main.py` to open the **Stark Tactical Interface** with the live 60 FPS Arc Reactor HUD, telemetry header, and voice listener:
+
+![Open JARVIS Stark Tactical HUD](assets/hud_preview.jpg)
+
+### 2. Enter Your Name & Gemini API Key
+Click **⚙️ SETTINGS** in the top-right navigation bar, enter **Your Name**, paste your **Gemini API Key** (or OpenAI / Groq / local Ollama), and customize your neural voice & theme:
+
+![Enter Gemini API Key and Settings](assets/settings_setup.jpg)
+
+### 3. Click "Create Desktop Shortcut"
+Click **📌 Create Desktop Shortcut** at the bottom-left of Settings (and then **💾 Save & Apply Changes**) to pin a custom **Arc Reactor** shortcut (`JARVIS.lnk`) directly to your Windows Desktop for one-click launch!
 
 ---
 

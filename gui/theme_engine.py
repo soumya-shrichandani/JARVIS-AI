@@ -143,33 +143,36 @@ def build_global_stylesheet() -> str:
     }}
 
     QMainWindow {{
-        background-color: {t['bg_dark']};
+        background: qradialgradient(cx:0.5, cy:0.4, radius:0.85,
+            stop:0 {t['bg_glass']}, stop:1 {t['bg_dark']});
     }}
 
     QFrame.glassCard {{
         background-color: {t['bg_card']};
         border: 1px solid {t['border']};
-        border-radius: 8px;
+        border-radius: 10px;
     }}
 
     QFrame.glassCardGlow {{
         background-color: {t['bg_card']};
-        border: 1px solid {t['primary']};
-        border-radius: 8px;
+        border: 1.5px solid {t['primary']};
+        border-radius: 10px;
     }}
 
     QPushButton {{
-        background-color: {t['primary_dim']};
+        background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+            stop:0 {t['primary_dim']}, stop:1 rgba(0, 0, 0, 0.35));
         color: {t['primary']};
         border: 1px solid {t['border']};
         border-radius: 6px;
         padding: 6px 14px;
         font-weight: bold;
-        letter-spacing: 0.5px;
+        letter-spacing: 0.6px;
     }}
 
     QPushButton:hover {{
-        background-color: {t['primary_glow']};
+        background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+            stop:0 {t['primary_glow']}, stop:1 {t['primary_dim']});
         border: 1px solid {t['primary']};
         color: #ffffff;
     }}

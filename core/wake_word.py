@@ -21,9 +21,12 @@ class WakeWordEngine:
     WAKE_TRIGGERS = [
         r"\bhey\s+jarvis\b",
         r"\bok\s+jarvis\b",
+        r"\bhi\s+jarvis\b",
+        r"\bhello\s+jarvis\b",
         r"\bjarvis\b",
+        r"\bjervis\b",
+        r"\bjarvish\b",
         r"\bwake\s+up\b",
-        r"\bhello\s+jarvis\b"
     ]
 
     SLEEP_TRIGGERS = [
@@ -33,8 +36,16 @@ class WakeWordEngine:
         r"\bgoodnight\b"
     ]
 
-    def __init__(self, timeout_seconds: float = 120.0):
-        self.timeout_seconds = timeout_seconds
+    def __init__(self, timeout_seconds: float = 300.0):
+        try:
+            from config import load_config
+            v_cfg = load_config().get("voice", {})
+            timeout_seconds = float(v_cfg.get("wake_timeout_seconds", timeout_seconds))
+            self._wake_word_enabled = bool(v_cfg.get("wake_word_enabled", True))
+        except Exception:
+            self._wake_word_enabled = True
+
+        self.timeout_seconds = max(60.0, timeout_seconds)
         self._is_awake = True  # Defaults to awake on launch
         self._last_interaction_time = time.time()
         self._state_callbacks: List[Callable[[bool], None]] = []
@@ -102,8 +113,8 @@ class WakeWordEngine:
             self.wake("trigger_word")
             return True, command_body
 
-        # If already awake, process directly and reset timer
-        if self._is_awake:
+        # If already awake (or wake-word gating disabled), process directly and reset timer
+        if self._is_awake or not self._wake_word_enabled:
             self.touch()
             return True, clean
 

@@ -18,7 +18,7 @@ from PyQt6.QtWidgets import (
     QPushButton, QScrollArea, QSlider, QVBoxLayout, QWidget
 )
 
-from config import load_config, save_config, set_value
+from config import get_user_name, load_config, save_config, set_value
 from core.audio_manager import GLOBAL_AUDIO_MANAGER
 from core.voice_engine import GLOBAL_VOICE
 from gui.theme_engine import THEMES, get_current_theme, set_active_theme
@@ -53,6 +53,24 @@ class SettingsDialog(QDialog):
         content = QWidget()
         layout = QVBoxLayout(content)
         layout.setSpacing(14)
+
+        # 0. User Profile & Personalization
+        u_frame = QFrame()
+        u_frame.setProperty("class", "glassCard")
+        u_grid = QGridLayout(u_frame)
+        u_grid.setContentsMargins(14, 12, 14, 12)
+        u_grid.setVerticalSpacing(10)
+
+        u_title = QLabel("0. User Profile & Personalization")
+        u_title.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
+        u_grid.addWidget(u_title, 0, 0, 1, 2)
+
+        u_grid.addWidget(QLabel("Your Name (How JARVIS addresses you):"), 1, 0)
+        self.txt_user_name = QLineEdit(self._cfg.get("system", {}).get("user_name", "Soumya"))
+        self.txt_user_name.setPlaceholderText("Enter your name (e.g. Soumya, Alex, Boss)...")
+        u_grid.addWidget(self.txt_user_name, 1, 1)
+
+        layout.addWidget(u_frame)
 
         # 1. Cognitive Provider Matrix
         p_frame = QFrame()
@@ -168,11 +186,12 @@ class SettingsDialog(QDialog):
     def _create_shortcut(self) -> None:
         from create_shortcut import create_desktop_shortcut
         ok, msg = create_desktop_shortcut()
+        name = self.txt_user_name.text().strip() or get_user_name()
         if ok:
             QMessageBox.information(
                 self,
                 "Desktop Shortcut Created",
-                f"{msg}\n\nYou can now launch JARVIS directly from your desktop like any native app, Sir!"
+                f"{msg}\n\nYou can now launch JARVIS directly from your desktop like any native app, {name}!"
             )
         else:
             QMessageBox.warning(self, "Shortcut Failed", f"Could not create shortcut: {msg}")
@@ -180,13 +199,19 @@ class SettingsDialog(QDialog):
     def _test_voice(self) -> None:
         provider = self.combo_tts.currentText()
         selected_voice = self.combo_voice.currentData()
+        name = self.txt_user_name.text().strip() or get_user_name()
         GLOBAL_VOICE.set_provider(provider)
         if selected_voice:
             GLOBAL_VOICE.set_voice(selected_voice)
-        GLOBAL_VOICE.speak("Acoustic voice synthesis verified. JARVIS online and standing by, Sir.", priority=True)
+        GLOBAL_VOICE.speak(f"Hey {name}, acoustic voice synthesis is verified and ready.", priority=True)
 
     def _save_settings(self) -> None:
         cfg = load_config()
+
+        # Update User Profile
+        user_name = self.txt_user_name.text().strip()
+        if user_name:
+            cfg.setdefault("system", {})["user_name"] = user_name
 
         # Update LLM
         cfg.setdefault("providers", {})["llm_provider"] = self.combo_llm.currentText()

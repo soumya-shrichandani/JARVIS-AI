@@ -20,7 +20,9 @@ from PyQt6.QtWidgets import (
     QVBoxLayout, QWidget
 )
 
+from config import get_user_name
 from core.action_registry import ToolExecutionResult
+from core.llm_matrix import GLOBAL_LLM
 from gui.theme_engine import get_current_theme
 
 
@@ -88,7 +90,7 @@ class ChatTerminal(QWidget):
         """Appends formatted message bubble."""
         theme = get_current_theme()
         is_user = (sender.lower() == "user")
-        name_tag = "SIR" if is_user else "J.A.R.V.I.S."
+        name_tag = get_user_name().upper() if is_user else "J.A.R.V.I.S."
         color = theme["warning"] if is_user else theme["primary"]
         bg = "rgba(255, 183, 0, 0.08)" if is_user else "rgba(0, 243, 255, 0.08)"
         border = theme["warning"] if is_user else theme["border"]
@@ -96,36 +98,43 @@ class ChatTerminal(QWidget):
         safe_text = html.escape(text).replace("\n", "<br>")
 
         block_html = f"""
-        <div style="margin: 8px 0px; padding: 10px 14px; background-color: {bg}; border-left: 3px solid {border}; border-radius: 4px;">
+        <div style="margin: 8px 0px; padding: 10px 14px; background-color: {bg}; border-left: 3px solid {border}; border-radius: 6px;">
             <div style="font-weight: bold; color: {color}; font-size: 11px; margin-bottom: 4px;">
-                [{name_tag}] &bull; {time.strftime('%H:%M:%S')}
+                [{html.escape(name_tag)}] &bull; {time.strftime('%H:%M:%S')}
             </div>
-            <div style="color: {theme['text_main']}; line-height: 1.4;">{safe_text}</div>
+            <div style="color: {theme['text_main']}; line-height: 1.45;">{safe_text}</div>
         </div>
         """
         self.browser.append(block_html)
         self.browser.moveCursor(QTextCursor.MoveOperation.End)
 
     def append_tool_card(self, tool_name: str, args: Dict, result: ToolExecutionResult) -> None:
-        """Displays a structured execution badge card."""
+        """Displays a structured execution badge card (Qt QTextBrowser table layout)."""
         theme = get_current_theme()
         status_map = {
             "done": (theme["success"], "VERIFIED DONE"),
-            "unverified": (theme["warning"], "DISPATCHED / UNVERIFIED"),
-            "failed": (theme["danger"], "EXECUTION FAILED")
+            "unverified": (theme["warning"], "DISPATCHED"),
+            "failed": (theme["danger"], "FAILED")
         }
         status_col, status_label = status_map.get(result.status.lower(), (theme["text_dim"], result.status.upper()))
-
         safe_msg = html.escape(result.message).replace("\n", "<br>")
 
         card_html = f"""
-        <div style="margin: 6px 12px; padding: 8px 12px; background-color: rgba(0,0,0,0.4); border: 1px solid {status_col}; border-radius: 6px;">
-            <div style="display: flex; justify-content: space-between; font-size: 11px; font-weight: bold;">
-                <span style="color: {theme['text_dim']};">TOOL CALL: <span style="color: {theme['primary']};">{html.escape(tool_name)}</span></span>
-                <span style="color: {status_col}; float: right;">[{status_label}]</span>
-            </div>
-            <div style="color: {theme['text_main']}; font-size: 12px; margin-top: 4px;">{safe_msg}</div>
-        </div>
+        <table width="100%" cellspacing="0" cellpadding="6" style="margin: 6px 0px; background-color: rgba(0,0,0,0.45); border: 1px solid {status_col}; border-radius: 6px;">
+            <tr>
+                <td style="font-size: 11px; font-weight: bold; color: {theme['text_dim']};">
+                    TOOL: <span style="color: {theme['primary']};">{html.escape(tool_name)}</span>
+                </td>
+                <td align="right" style="font-size: 11px; font-weight: bold; color: {status_col};">
+                    [{status_label}]
+                </td>
+            </tr>
+            <tr>
+                <td colspan="2" style="color: {theme['text_main']}; font-size: 12px; padding-top: 2px;">
+                    {safe_msg}
+                </td>
+            </tr>
+        </table>
         """
         self.browser.append(card_html)
         self.browser.moveCursor(QTextCursor.MoveOperation.End)
@@ -141,4 +150,5 @@ class ChatTerminal(QWidget):
 
     def clear_chat(self) -> None:
         self.browser.clear()
-        self.append_system_banner("Interface logs cleared. J.A.R.V.I.S. standing by.")
+        GLOBAL_LLM.clear_history()
+        self.append_system_banner("Chat and conversation memory cleared. J.A.R.V.I.S. standing by.")

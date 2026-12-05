@@ -109,9 +109,9 @@ class VoiceEngine:
     """High-fidelity voice engine delivering studio-grade speech output."""
 
     # Curated premium voices (Natural, fluent, commanding, non-robotic)
-    DEFAULT_VOICE = "en-US-ChristopherNeural"  # Deep, strong, authoritative, fluent male voice
-    DEFAULT_RATE = "-2%"
-    DEFAULT_PITCH = "-6Hz"
+    DEFAULT_VOICE = "en-US-ChristopherNeural"  # Deep, thick, authoritative, fluent male voice
+    DEFAULT_RATE = "-4%"
+    DEFAULT_PITCH = "-14Hz"
     ALT_VOICES = {
         "christopher": "en-US-ChristopherNeural",
         "strong": "en-US-ChristopherNeural",
@@ -286,7 +286,7 @@ class VoiceEngine:
 
             loop = asyncio.new_event_loop()
             try:
-                mp3_bytes = loop.run_until_complete(_fetch())
+                mp3_bytes = loop.run_until_complete(asyncio.wait_for(_fetch(), timeout=12.0))
             finally:
                 loop.close()
 
@@ -340,6 +340,13 @@ class VoiceEngine:
         """Fallback local SAPI speech."""
         if not HAVE_PYTTSX3:
             return
+        com_inited = False
+        try:
+            import pythoncom
+            pythoncom.CoInitialize()
+            com_inited = True
+        except Exception:
+            pass
         try:
             engine = pyttsx3.init()
             engine.setProperty("rate", 165)
@@ -368,8 +375,15 @@ class VoiceEngine:
             threading.Thread(target=_vis_sim, daemon=True).start()
             engine.say(text)
             engine.runAndWait()
-        except Exception:
-            pass
+        except Exception as exc:
+            print(f"[VoiceEngine] pyttsx3 fallback error: {exc}")
+        finally:
+            if com_inited:
+                try:
+                    import pythoncom
+                    pythoncom.CoUninitialize()
+                except Exception:
+                    pass
 
 
 # Global Singleton instance

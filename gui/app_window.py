@@ -20,11 +20,14 @@ from PyQt6.QtWidgets import (
     QPushButton, QStackedWidget, QVBoxLayout, QWidget
 )
 
-from core.action_registry import ToolExecutionResult
+from config import get_user_name
+from core.action_registry import GLOBAL_REGISTRY, ToolExecutionResult
 from core.audio_manager import GLOBAL_AUDIO_MANAGER
 from core.engine import GLOBAL_ENGINE
 from core.safety_gate import GLOBAL_SAFETY_GATE
+from core.stt_engine import GLOBAL_STT
 from core.voice_engine import GLOBAL_VOICE
+from core.wake_word import GLOBAL_WAKE
 from gui.chat_terminal import ChatTerminal
 from gui.floating_bot import FloatingBotWidget
 from gui.hud_deck import HudDeck
@@ -66,6 +69,7 @@ class MainWindow(QMainWindow):
         self._init_ui()
         self._connect_signals()
         self._apply_theme()
+        self.switch_view(0)
 
     def _init_ui(self) -> None:
         central_widget = QWidget(self)
@@ -89,12 +93,13 @@ class MainWindow(QMainWindow):
         tb_layout = QHBoxLayout(self.titlebar)
         tb_layout.setContentsMargins(16, 0, 10, 0)
 
-        lbl_logo = QLabel("⚙️ J.A.R.V.I.S.")
+        lbl_logo = QLabel("◈ J.A.R.V.I.S.")
         lbl_logo.setFont(QFont("Consolas", 12, QFont.Weight.Bold))
+        lbl_logo.setStyleSheet("color: #00f3ff; letter-spacing: 1px;")
         tb_layout.addWidget(lbl_logo)
 
-        lbl_sub = QLabel("— Autonomous AI Desktop Assistant")
-        lbl_sub.setFont(QFont("Segoe UI", 9))
+        lbl_sub = QLabel("// STARK TACTICAL INTERFACE")
+        lbl_sub.setFont(QFont("Consolas", 9, QFont.Weight.Bold))
         lbl_sub.setStyleSheet("color: #709aa8;")
         tb_layout.addWidget(lbl_sub)
 
@@ -194,7 +199,7 @@ class MainWindow(QMainWindow):
 
         f_layout.addStretch()
 
-        self.lbl_footer_status = QLabel("SYSTEM: ACTIVE // 25 AUTONOMOUS TOOLS LOADED")
+        self.lbl_footer_status = QLabel("SYSTEM: ACTIVE // 31 AUTONOMOUS TOOLS LOADED")
         self.lbl_footer_status.setFont(QFont("Consolas", 8, QFont.Weight.Bold))
         self.lbl_footer_status.setStyleSheet("color: #00f3ff;")
         f_layout.addWidget(self.lbl_footer_status)
@@ -222,6 +227,7 @@ class MainWindow(QMainWindow):
         GLOBAL_VOICE.add_viseme_callback(self.sig_audio_level.emit)
         GLOBAL_ENGINE.add_status_callback(self.sig_status.emit)
         GLOBAL_ENGINE.add_message_callback(self.sig_chat_message.emit)
+        GLOBAL_ENGINE.add_message_callback(self._relay_subtitle)
         GLOBAL_ENGINE.add_tool_callback(self.sig_tool_card.emit)
 
         # Floating Bot Integration
@@ -240,6 +246,16 @@ class MainWindow(QMainWindow):
 
     def switch_view(self, index: int) -> None:
         self.stack.setCurrentIndex(index)
+        theme = get_current_theme()
+        for btn, idx in self.nav_buttons:
+            if idx == index:
+                btn.setStyleSheet(
+                    f"background-color: {theme['primary_dim']}; "
+                    f"border: 1px solid {theme['primary']}; "
+                    f"color: {theme['primary']}; font-weight: bold;"
+                )
+            else:
+                btn.setStyleSheet("")
 
     def _toggle_maximize(self) -> None:
         if self.isMaximized():
@@ -303,23 +319,34 @@ class MainWindow(QMainWindow):
         dialog.theme_changed.connect(lambda _: self._apply_theme())
         dialog.exec()
 
+    def _relay_subtitle(self, sender: str, text: str) -> None:
+        prefix = f"{get_user_name()}: " if sender.lower() == "user" else "JARVIS: "
+        preview = text.strip().replace("\n", " ")
+        if len(preview) > 160:
+            preview = preview[:157] + "..."
+        self.sig_subtitle.emit(prefix + preview)
+
     def _handle_text_command(self, text: str) -> None:
         GLOBAL_ENGINE.process_command(text, source="terminal")
 
     def _handle_tactical_action(self, action_key: str) -> None:
+        user = get_user_name()
         if action_key == "listen":
-            GLOBAL_ENGINE.speak("Listening, Sir.")
+            GLOBAL_AUDIO_MANAGER.set_muted(False)
+            GLOBAL_STT.set_muted(False)
+            GLOBAL_STT.set_paused(False)
+            GLOBAL_WAKE.wake("manual_button")
+            GLOBAL_ENGINE.speak(f"Listening, {user}.")
             self.view_hud.set_status_text("LISTENING")
         elif action_key == "mute":
             new_mute = not GLOBAL_AUDIO_MANAGER.is_muted
             GLOBAL_AUDIO_MANAGER.set_muted(new_mute)
-            msg = "Microphone muted, Sir." if new_mute else "Microphone unmuted."
+            GLOBAL_STT.set_muted(new_mute)
+            msg = f"Microphone muted, {user}." if new_mute else "Microphone unmuted."
             GLOBAL_ENGINE.speak(msg)
-            self.view_hud.set_status_text("MUTED" if new_mute else "ACTIVE")
+            self.view_hud.set_status_text("MUTED" if new_mute else "LISTENING")
         elif action_key == "hand_gesture":
-            GLOBAL_ENGINE.process_command("activate hand gesture", source="action_dock")
-        elif action_key == "advanced_protection":
-            GLOBAL_ENGINE.process_command("start advanced protection", source="action_dock")
+            GLOBAL_ENGINE.process_command("toggle hand gesture", source="action_dock")
         elif action_key == "scan_screen":
             GLOBAL_ENGINE.process_command("Capture and inspect the current desktop screen", source="action_dock")
         elif action_key == "scan_camera":
@@ -337,7 +364,7 @@ class MainWindow(QMainWindow):
         res = QMessageBox.warning(
             self,
             title,
-            f"{details}\n\nDo you authorize this critical operation, Sir?",
+            f"{details}\n\nDo you authorize this critical operation, {get_user_name()}?",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No
         )

@@ -15,6 +15,7 @@ import time
 from datetime import datetime
 from typing import Callable, Dict, Optional, Tuple
 
+from config import get_user_name
 from core.action_registry import GLOBAL_REGISTRY, ToolExecutionResult
 from core.memory_matrix import GLOBAL_MEMORY
 
@@ -166,12 +167,21 @@ def try_handle_local_command(
             tool_cb("computer_control", {"command": "empty_recycle_bin"}, res)
         return (res.message, "computer_control", res)
 
-    # ── 5. MEDIA CONTROLS ───────────────────────────────────────────────────────
+    # ── 5. MEDIA CONTROLS & SONG PLAYBACK ───────────────────────────────────────
     if any(p in clean for p in ("play music", "pause music", "media play", "media pause", "toggle music")):
         res = GLOBAL_REGISTRY.execute_tool("computer_control", {"command": "media_play_pause"})
         if tool_cb:
             tool_cb("computer_control", {"command": "media_play_pause"}, res)
         return (res.message, "computer_control", res)
+
+    play_song_match = re.search(r"^(?:play|bajao)(?:\s+(?:the\s+)?(?:song|music|video|track))?\s+(.+)$", clean)
+    if play_song_match:
+        song_query = play_song_match.group(1).strip()
+        if song_query and song_query not in ("music", "pause", "next", "previous"):
+            res = GLOBAL_REGISTRY.execute_tool("media_player", {"action": "youtube", "query": song_query})
+            if tool_cb:
+                tool_cb("media_player", {"action": "youtube", "query": song_query}, res)
+            return (res.message, "media_player", res)
 
     if any(p in clean for p in ("next song", "next track", "skip song")):
         res = GLOBAL_REGISTRY.execute_tool("computer_control", {"command": "media_next"})
@@ -186,17 +196,56 @@ def try_handle_local_command(
         return (res.message, "computer_control", res)
 
     # ── 6. TIME & DATE ──────────────────────────────────────────────────────────
-    if any(p in clean for p in ("what time is it", "current time", "tell me the time", "what is the time")):
+    if any(p in clean for p in ("what time is it", "current time", "tell me the time", "what is the time", "time right now")):
         time_str = datetime.now().strftime("%I:%M %p")
-        msg = f"The time is currently {time_str}, Sir."
+        msg = f"It's {time_str}, {get_user_name()}."
         res = ToolExecutionResult(status="done", message=msg)
         return (msg, "system_time", res)
 
     if any(p in clean for p in ("what is the date", "today's date", "what day is today", "what date is today")):
         date_str = datetime.now().strftime("%A, %B %d, %Y")
-        msg = f"Today is {date_str}, Sir."
+        msg = f"Today is {date_str}, {get_user_name()}."
         res = ToolExecutionResult(status="done", message=msg)
         return (msg, "system_date", res)
+
+    # ── 6b. LIVE WEATHER ────────────────────────────────────────────────────────
+    weather_match = re.search(r"(?:weather|temperature|forecast)(?:\s+(?:in|of|for|at))?\s*([a-zA-Z\s]*)$", clean)
+    if weather_match and any(w in clean for w in ("weather", "temperature", "forecast")):
+        city = weather_match.group(1).strip()
+        city = re.sub(r"\b(?:today|now|right now|currently|please)\b", "", city).strip()
+        res = GLOBAL_REGISTRY.execute_tool("weather_report", {"city": city})
+        if tool_cb:
+            tool_cb("weather_report", {"city": city}, res)
+        return (res.message, "weather_report", res)
+
+    # ── 6c. SCREEN VISION & SCREEN INTERACTION (CLICK / SCROLL) ─────────────────
+    if any(p in clean for p in (
+        "what is on my screen", "what's on my screen", "whats on my screen",
+        "what is on the screen", "what's on the screen", "whats on the screen",
+        "see my screen", "see the screen", "look at my screen", "look at the screen",
+        "read my screen", "read the screen", "describe my screen", "describe the screen",
+        "check my screen", "scan screen", "capture and inspect"
+    )):
+        res = GLOBAL_REGISTRY.execute_tool("screen_vision", {"source": "screen", "question": clean})
+        if tool_cb:
+            tool_cb("screen_vision", {"source": "screen"}, res)
+        return (res.message, "screen_vision", res)
+
+    if clean in ("scroll down", "scroll up", "page down", "page up"):
+        amt = 500 if "up" in clean else -500
+        res = GLOBAL_REGISTRY.execute_tool("screen_interact", {"action": "scroll", "amount": amt})
+        if tool_cb:
+            tool_cb("screen_interact", {"action": "scroll", "amount": amt}, res)
+        return (res.message, "screen_interact", res)
+
+    click_match = re.search(r"^(double\s+click|right\s+click|click)(?:\s+on)?\s+(.+)$", clean)
+    if click_match:
+        act_raw = click_match.group(1).replace(" ", "_")
+        target = click_match.group(2).strip()
+        res = GLOBAL_REGISTRY.execute_tool("screen_interact", {"action": act_raw, "target": target})
+        if tool_cb:
+            tool_cb("screen_interact", {"action": act_raw, "target": target}, res)
+        return (res.message, "screen_interact", res)
 
     # ── 7. HARDWARE TELEMETRY ───────────────────────────────────────────────────
     if any(p in clean for p in ("system status", "telemetry", "hardware status", "how much ram", "cpu load", "check battery", "diagnostics")):
@@ -244,7 +293,11 @@ def try_handle_local_command(
     open_app_match = re.search(r"^(?:open|launch|start|run)(?:\s+up)?(?:\s+(?:the|an|app))?\s+([a-zA-Z0-9_\-\s\.]+)$", clean)
     if open_app_match:
         app_name = open_app_match.group(1).strip()
-        if app_name not in ("file", "document", "pdf", "camera", "screen", "desktop", "gesture", "gestures", "hand gesture"):
+        if app_name not in (
+            "file", "document", "pdf", "camera", "screen", "desktop",
+            "gesture", "gestures", "hand gesture", "hand gestures",
+            "screenshot", "weather", "song", "music", "video"
+        ):
             res = GLOBAL_REGISTRY.execute_tool("app_launcher", {"action": "open", "app_name": app_name})
             if tool_cb:
                 tool_cb("app_launcher", {"action": "open", "app_name": app_name}, res)
@@ -253,7 +306,7 @@ def try_handle_local_command(
     close_app_match = re.search(r"^(?:close|quit|kill|terminate|exit)\s+(?:the\s+)?([a-zA-Z0-9_\-\s\.]+)$", clean)
     if close_app_match:
         app_name = close_app_match.group(1).strip()
-        if app_name not in ("gesture", "gestures", "hand gesture", "advanced protection", "protection", "smart sentinel", "sentinel"):
+        if app_name not in ("gesture", "gestures", "hand gesture"):
             res = GLOBAL_REGISTRY.execute_tool("app_launcher", {"action": "close", "app_name": app_name})
             if tool_cb:
                 tool_cb("app_launcher", {"action": "close", "app_name": app_name}, res)
@@ -288,45 +341,17 @@ def try_handle_local_command(
             tool_cb("hand_gesture", {"action": "deactivate"}, res)
         return (res.message, "hand_gesture", res)
 
+    if any(p in clean for p in ("toggle hand gesture", "switch hand gesture")):
+        res = GLOBAL_REGISTRY.execute_tool("hand_gesture", {"action": "toggle"})
+        if tool_cb:
+            tool_cb("hand_gesture", {"action": "toggle"}, res)
+        return (res.message, "hand_gesture", res)
+
     if any(p in clean for p in ("hand gesture status", "is hand gesture running", "is hand gesture active")):
         res = GLOBAL_REGISTRY.execute_tool("hand_gesture", {"action": "status"})
         if tool_cb:
             tool_cb("hand_gesture", {"action": "status"}, res)
         return (res.message, "hand_gesture", res)
-
-    # ── 10b. ADVANCED PROTECTION (SMART SENTINEL) ───────────────────────────────
-    if any(p in clean for p in (
-        "start advanced protection", "activate advanced protection", "enable advanced protection",
-        "turn on advanced protection", "launch advanced protection", "advanced protection mode",
-        "start smart sentinel", "activate smart sentinel", "enable smart sentinel",
-        "turn on smart sentinel", "launch smart sentinel", "start protection mode",
-        "activate protection mode", "enable protection mode", "engage advanced protection"
-    )):
-        res = GLOBAL_REGISTRY.execute_tool("advanced_protection", {"action": "activate"})
-        if tool_cb:
-            tool_cb("advanced_protection", {"action": "activate"}, res)
-        return (res.message, "advanced_protection", res)
-
-    if any(p in clean for p in (
-        "stop advanced protection", "deactivate advanced protection", "disable advanced protection",
-        "turn off advanced protection", "close advanced protection", "kill advanced protection",
-        "stop smart sentinel", "deactivate smart sentinel", "disable smart sentinel",
-        "turn off smart sentinel", "close smart sentinel", "stop protection mode",
-        "deactivate protection mode", "disable protection mode"
-    )):
-        res = GLOBAL_REGISTRY.execute_tool("advanced_protection", {"action": "deactivate"})
-        if tool_cb:
-            tool_cb("advanced_protection", {"action": "deactivate"}, res)
-        return (res.message, "advanced_protection", res)
-
-    if any(p in clean for p in (
-        "advanced protection status", "is advanced protection running",
-        "is advanced protection active", "smart sentinel status", "protection status"
-    )):
-        res = GLOBAL_REGISTRY.execute_tool("advanced_protection", {"action": "status"})
-        if tool_cb:
-            tool_cb("advanced_protection", {"action": "status"}, res)
-        return (res.message, "advanced_protection", res)
 
     # ── 11. PERSISTENT NEURAL MEMORY ────────────────────────────────────────────
     # Inquire about memory first: "what do you remember about me", "what are my memories", "show memories"
