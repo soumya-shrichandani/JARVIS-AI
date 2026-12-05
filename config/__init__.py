@@ -41,7 +41,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "groq_api_key": "",
         "ollama_base_url": "http://localhost:11434/v1",
         "lm_studio_base_url": "http://localhost:1234/v1",
-        "default_model": "gemini-2.5-flash",
+        "default_model": "gemini-flash-lite-latest",
         "temperature": 0.7,
         "stream_response": True,
         "hide_thinking_blocks": True

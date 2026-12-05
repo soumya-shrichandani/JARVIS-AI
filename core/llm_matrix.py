@@ -10,6 +10,7 @@ sliding-window multi-turn conversation memory and realistic human-like personali
 
 from __future__ import annotations
 
+import concurrent.futures
 import os
 import platform
 import re
@@ -42,10 +43,11 @@ Your capabilities:
 
 # Valid, fast Gemini models in priority order
 GEMINI_LADDER = [
-    "gemini-2.5-flash",
-    "gemini-2.0-flash",
-    "gemini-flash-latest",
     "gemini-flash-lite-latest",
+    "gemini-3.5-flash-lite",
+    "gemini-2.5-flash-lite",
+    "gemini-flash-latest",
+    "gemini-3.5-flash",
 ]
 
 
@@ -162,9 +164,23 @@ class LLMMatrix:
         from google import genai
         from google.genai import types
 
-        client = genai.Client(api_key=api_key)
+        client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(timeout=12000)
+        )
         system_prompt = self.build_system_prompt()
-        tools_decls = GLOBAL_REGISTRY.export_gemini_declarations()
+
+        # Skip 33KB tool schemas on pure casual chat for split-second responses
+        low_msg = user_message.lower()
+        needs_tools = any(k in low_msg for k in (
+            "open", "close", "launch", "start", "stop", "run", "play", "search",
+            "find", "file", "folder", "screen", "click", "scroll", "type", "weather",
+            "volume", "brightness", "shutdown", "restart", "lock", "screenshot",
+            "memory", "remember", "recall", "code", "write", "script", "research",
+            "cpu", "ram", "gpu", "battery", "status", "email", "message", "remind",
+            "browser", "youtube", "gesture", "camera", "undo", "shortcut"
+        ))
+        tools_decls = GLOBAL_REGISTRY.export_gemini_declarations() if needs_tools else []
         tool_objs = [types.Tool(function_declarations=tools_decls)] if tools_decls else None
 
         # Prioritize cached working model first for instant response
@@ -181,17 +197,29 @@ class LLMMatrix:
         contents = self._build_gemini_contents(types)
         last_error = None
 
+        def _gen_with_timeout(model_name: str, req_contents, use_tools):
+            cfg_kwargs: Dict[str, Any] = {
+                "system_instruction": system_prompt,
+                "temperature": 0.75,
+            }
+            if use_tools:
+                cfg_kwargs["tools"] = use_tools
+            if "2.5" in model_name:
+                cfg_kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
+            gen_cfg = types.GenerateContentConfig(**cfg_kwargs)
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+                fut = pool.submit(
+                    client.models.generate_content,
+                    model=model_name,
+                    contents=req_contents,
+                    config=gen_cfg,
+                )
+                return fut.result(timeout=14.0)
+
         for model_name in ladder:
             try:
-                response = client.models.generate_content(
-                    model=model_name,
-                    contents=contents,
-                    config=types.GenerateContentConfig(
-                        system_instruction=system_prompt,
-                        temperature=0.75,
-                        tools=tool_objs
-                    )
-                )
+                response = _gen_with_timeout(model_name, contents, tool_objs)
                 self._working_gemini_model = model_name
 
                 if response.function_calls:
@@ -216,14 +244,7 @@ class LLMMatrix:
                             )]
                         )
                     )
-                    second_res = client.models.generate_content(
-                        model=model_name,
-                        contents=followup_contents,
-                        config=types.GenerateContentConfig(
-                            system_instruction=system_prompt,
-                            temperature=0.75
-                        )
-                    )
+                    second_res = _gen_with_timeout(model_name, followup_contents, None)
                     text = (second_res.text or "").strip() or tool_outputs[-1].split(": ", 1)[-1]
                 else:
                     text = (response.text or "").strip() or f"I'm here, {user_name}."

@@ -182,7 +182,7 @@ class JarvisEngine:
                     except Exception:
                         pass
                 self.speak(reply)
-                self.set_status("LISTENING")
+                self.set_status("LISTENING" if GLOBAL_WAKE.is_awake else "STANDBY (SAY 'HEY JARVIS')")
                 return
         except Exception as exc:
             self.log(f"Local dispatch error: {exc}", "ERROR")

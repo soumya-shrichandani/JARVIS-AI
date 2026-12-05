@@ -45,9 +45,34 @@ def try_handle_local_command(
         "who created you", "who is your father", "who is your dad",
         "who built you", "who designed you", "who programmed you"
     )):
-        msg = "Soumya Shrichandani is my developer dad. He engineered my core systems, neural matrix, and autonomous capabilities, Sir."
+        msg = "Soumya Shrichandani is my developer dad. He engineered my core systems, neural matrix, and autonomous capabilities."
         res = ToolExecutionResult(status="done", message=msg, data={"creator": "Soumya Shrichandani"})
         return (msg, "creator_identity", res)
+
+    # ── 0b. INSTANT CONVERSATIONAL GREETINGS (< 1 ms) ────────────────────────────
+    if clean in ("hi", "hello", "hey", "hii", "yo", "sup", "jarvis"):
+        msg = f"Hey {get_user_name()}, what's on your mind?"
+        return (msg, "instant_chat", ToolExecutionResult(status="done", message=msg))
+
+    if clean in ("how are you", "how are you doing", "how r u", "whats up", "what's up", "kaise ho"):
+        msg = f"All systems are running smoothly, {get_user_name()}. Ready whenever you are!"
+        return (msg, "instant_chat", ToolExecutionResult(status="done", message=msg))
+
+    if clean in ("good morning", "morning"):
+        msg = f"Good morning, {get_user_name()}! Ready to get things moving."
+        return (msg, "instant_chat", ToolExecutionResult(status="done", message=msg))
+
+    if clean in ("good afternoon", "good evening", "good night"):
+        msg = f"{clean.title()}, {get_user_name()}! How can I help?"
+        return (msg, "instant_chat", ToolExecutionResult(status="done", message=msg))
+
+    if clean in ("thank you", "thanks", "thnx", "ty", "shukriya"):
+        msg = f"Anytime, {get_user_name()}!"
+        return (msg, "instant_chat", ToolExecutionResult(status="done", message=msg))
+
+    if clean in ("who are you", "what is your name", "what's your name"):
+        msg = f"I'm Jarvis, your autonomous personal assistant, built by Soumya Shrichandani."
+        return (msg, "instant_chat", ToolExecutionResult(status="done", message=msg))
 
     # ── 1. SYSTEM POWER & SECURITY ───────────────────────────────────────────────
     if any(p in clean for p in ("cancel shutdown", "abort shutdown", "stop shutdown")):
