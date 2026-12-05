@@ -29,7 +29,7 @@ class MemoryMatrix:
         self._lock = threading.Lock()
         self._data: Dict[str, Any] = {
             "identity": {
-                "user_name": "Soumya",
+                "user_name": "Tony Stark",
                 "assistant_name": "Jarvis",
                 "developer": "Soumya Shrichandani",
                 "creator": "Soumya Shrichandani",
@@ -46,7 +46,7 @@ class MemoryMatrix:
             },
             "user_facts": [
                 {"id": 1, "fact": "Soumya Shrichandani is my creator and developer dad.", "category": "identity", "created_at": time.time()},
-                {"id": 2, "fact": "User is addressed respectfully as Sir or Soumya.", "category": "identity", "created_at": time.time()},
+                {"id": 2, "fact": "User is addressed as Tony Stark (or Sir).", "category": "identity", "created_at": time.time()},
                 {"id": 3, "fact": "Project is JARVIS Autonomous System engineered by Soumya Shrichandani.", "category": "system", "created_at": time.time()}
             ],
             "recent_sessions": []
@@ -155,7 +155,8 @@ class MemoryMatrix:
 
             # 1. Identity & Developer
             lines.append("Developer: Soumya Shrichandani is my developer dad and creator.")
-            lines.append("User: Soumya (addressed as Sir).")
+            from config import get_user_name
+        lines.append(f"User: {get_user_name()}.")
 
             # 2. Preferences
             prefs = self._data.get("preferences", {})

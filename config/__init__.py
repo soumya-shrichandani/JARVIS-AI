@@ -24,7 +24,7 @@ EXAMPLE_FILE = CONFIG_DIR / "config.json.example"
 DEFAULT_CONFIG: Dict[str, Any] = {
     "system": {
         "assistant_name": "Jarvis",
-        "user_name": "Soumya",
+        "user_name": "Tony Stark",
         "author": "Soumya shrichandani",
         "auto_start": False,
         "quiet_hours_enabled": False,

@@ -66,8 +66,8 @@ class SettingsDialog(QDialog):
         u_grid.addWidget(u_title, 0, 0, 1, 2)
 
         u_grid.addWidget(QLabel("Your Name (How JARVIS addresses you):"), 1, 0)
-        self.txt_user_name = QLineEdit(self._cfg.get("system", {}).get("user_name", "Soumya"))
-        self.txt_user_name.setPlaceholderText("Enter your name (e.g. Soumya, Alex, Boss)...")
+        self.txt_user_name = QLineEdit(self._cfg.get("system", {}).get("user_name", "Tony Stark"))
+        self.txt_user_name.setPlaceholderText("Enter your name (e.g. Tony Stark, Alex, Boss)...")
         u_grid.addWidget(self.txt_user_name, 1, 1)
 
         layout.addWidget(u_frame)
