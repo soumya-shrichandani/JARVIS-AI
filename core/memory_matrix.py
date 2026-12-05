@@ -156,7 +156,7 @@ class MemoryMatrix:
             # 1. Identity & Developer
             lines.append("Developer: Soumya Shrichandani is my developer dad and creator.")
             from config import get_user_name
-        lines.append(f"User: {get_user_name()}.")
+            lines.append(f"User: {get_user_name()}.")
 
             # 2. Preferences
             prefs = self._data.get("preferences", {})
